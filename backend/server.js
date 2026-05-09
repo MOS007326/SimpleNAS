@@ -622,6 +622,34 @@ app.post('/api/snapraid/sync', async (req, res) => {
             .filter(l => l.startsWith('disk '))
             .map(l => l.split(/\s+/)[2]);
 
+        // H5: Pre-sync parity verification — catch "no parity" before SnapRAID does
+        const parityPaths = config.split('\n')
+            .filter(l => l.match(/^([2-6]-)?parity\s+/))
+            .map(l => l.split(/\s+/)[1])
+            .map(p => p.replace(/\/snapraid\.parity$/, ''));  // extract mount point
+
+        if (parityPaths.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'No parity drive configured. Please add a parity drive first before syncing.'
+            });
+        }
+
+        let parityMounted = 0;
+        for (const pp of parityPaths) {
+            try {
+                await execAsync(`mountpoint -q ${pp}`);
+                parityMounted++;
+            } catch (e) { /* not mounted */ }
+        }
+
+        if (parityMounted === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'No parity drive is currently mounted. Please add or reconnect a parity drive before syncing.'
+            });
+        }
+
         for (const mp of configuredDisks) {
             try {
                 await execAsync(`mountpoint -q ${mp}`);
