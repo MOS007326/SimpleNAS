@@ -482,6 +482,20 @@ function App() {
               </div>
             )}
 
+            {!hasParity && (
+              <div className="bg-orange-500/10 border border-orange-500/50 rounded-xl p-6 flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-orange-400 flex items-center gap-2">
+                    <span className="text-xl">🛡️</span>
+                    No Parity Protection!
+                  </h3>
+                  <p className="text-sm text-orange-300/80 mt-1">
+                    Your data pool has NO parity drive. If any drive fails, your data cannot be recovered. Please select an available drive below and click "Set as Parity".
+                  </p>
+                </div>
+              </div>
+            )}
+
             {missingDisks.length > 0 && (
               <div className="bg-rose-500/10 border border-rose-500/50 rounded-xl p-6 flex items-center justify-between">
                 <div>
