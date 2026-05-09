@@ -16,6 +16,7 @@ function App() {
   const [missingDisks, setMissingDisks] = useState([]);
   const [isRecoverable, setIsRecoverable] = useState(true);
   const [parityCount, setParityCount] = useState(0);
+  const [hasParity, setHasParity] = useState(true);
   const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
   const [selectedMissingDisk, setSelectedMissingDisk] = useState('');
   const [selectedReplacementDisk, setSelectedReplacementDisk] = useState('');
@@ -43,17 +44,28 @@ function App() {
 
   const fetchDashboardStats = async () => {
     try {
-      const [statsRes, storageRes] = await Promise.all([
+      const [statsRes, storageRes, healthRes] = await Promise.all([
         fetch(`/api/system/stats`),
-        fetch(`/api/system/storage`)
+        fetch(`/api/system/storage`),
+        fetch(`/api/snapraid/health`)
       ]);
       const statsData = await statsRes.json();
       const storageData = await storageRes.json();
+      const healthData = await healthRes.json();
       
       if (statsData.success) setSysStats(statsData);
       if (storageData.success) setStorageStats(storageData);
-    } catch (e) {
-      console.error("Error fetching stats", e);
+      if (healthData.success) {
+        setMissingDisks(healthData.missingDisks);
+        setParityCount(healthData.parityCount);
+        setHasParity(healthData.hasParity);
+        setIsRecoverable(healthData.isRecoverable);
+      }
+
+      // Also refresh snapraid status to ensure Parity Status row is up-to-date
+      await fetchSnapraidStatus();
+    } catch (error) {
+      console.error("Failed to fetch dashboard stats", error);
     }
   };
 
@@ -80,6 +92,7 @@ function App() {
       if (healthData.success) {
         setMissingDisks(healthData.missingDisks);
         setParityCount(healthData.parityCount);
+        setHasParity(healthData.hasParity);
         setIsRecoverable(healthData.isRecoverable);
       }
     } catch (error) {
@@ -320,6 +333,18 @@ function App() {
               <p className="text-slate-400 mt-1">Real-time health and storage metrics.</p>
             </div>
 
+            {!hasParity && (
+              <div className="p-4 rounded-xl border bg-orange-500/15 border-orange-500/40 text-orange-400 animate-pulse">
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl">🛡️</span>
+                  <div>
+                    <h4 className="font-bold text-orange-300">⚠️ No Parity Protection!</h4>
+                    <p className="text-sm opacity-90">Your data pool has NO parity drive. If any drive fails, your data cannot be recovered. Please go to the <strong>Storage tab</strong> and add a parity drive immediately.</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {missingDisks.length > 0 && (
               <div className={`p-4 rounded-xl border ${isRecoverable ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-rose-500/10 border-rose-500/30 text-rose-400'} animate-pulse`}>
                 <div className="flex items-center gap-3">
@@ -390,8 +415,8 @@ function App() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-slate-300">Parity Status</span>
-                    <span className={`text-sm font-bold ${snapraidStatus.inSync ? 'text-emerald-400' : 'text-amber-400'}`}>
-                      {snapraidStatus.inSync ? '✓ PROTECTED' : '⚠️ SYNC RECOMMENDED'}
+                    <span className={`text-sm font-bold ${!hasParity ? 'text-rose-400' : snapraidStatus.inSync ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {!hasParity ? '🚫 UNPROTECTED' : snapraidStatus.inSync ? '✓ PROTECTED' : '⚠️ SYNC RECOMMENDED'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">

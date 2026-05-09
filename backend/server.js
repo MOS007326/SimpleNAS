@@ -692,19 +692,31 @@ app.get('/api/snapraid/status', async (req, res) => {
             progress = parseInt(matches[matches.length - 1]);
         }
 
-        // 4. Perform a live 'diff' check if NOT running to see if sync is ACTUALLY needed
-        // Exit code 0 = No changes, 2 = Changes detected.
+        // 4. Check if parity is actually mounted — a pool with no parity is NEVER "protected"
+        let parityMounted = false;
+        try {
+            const conf = await fs.readFile('/etc/snapraid.conf', 'utf8');
+            for (const line of conf.split('\n')) {
+                const parityMatch = line.match(/^([2-6]-)?parity\s+(.+)$/);
+                if (parityMatch) {
+                    const parityMount = parityMatch[2].trim().replace(/\/snapraid\.parity$/, '');
+                    try { await execAsync(`mountpoint -q ${parityMount}`); parityMounted = true; } catch (e) {}
+                }
+            }
+        } catch (e) {}
+
+        // 5. Perform a live 'diff' check if NOT running and parity is mounted
         let inSync = false;
-        if (!running) {
+        if (!parityMounted) {
+            inSync = false; // No parity = never protected
+        } else if (!running) {
             try {
                 await execAsync('snapraid diff');
-                inSync = true; // Exit code 0
+                inSync = true; // Exit code 0 = no changes
             } catch (e) {
-                // Exit code 2 or other error means not in sync
-                inSync = false;
+                inSync = false; // Exit code 2 = changes detected
             }
         } else {
-            // If running, we check if the log ALREADY says Everything OK (unlikely if running but safe)
             inSync = logContent.includes('Everything OK') || logContent.includes('100% completed');
         }
 
@@ -713,10 +725,11 @@ app.get('/api/snapraid/status', async (req, res) => {
             log: logContent, 
             running, 
             progress,
-            inSync 
+            inSync,
+            parityMounted
         });
     } catch (error) {
-        res.json({ success: true, log: 'Error fetching status', running: false, progress: 0, inSync: false });
+        res.json({ success: true, log: 'Error fetching status', running: false, progress: 0, inSync: false, parityMounted: false });
     }
 });
 
@@ -775,21 +788,32 @@ fi
     }
 });
 
-// SnapRAID Health — detect missing disks
+// SnapRAID Health — detect missing disks and parity status
 app.get('/api/snapraid/health', async (req, res) => {
     try {
         let existingConfig = '';
         try { existingConfig = await fs.readFile('/etc/snapraid.conf', 'utf8'); } catch (e) {
-            return res.json({ success: true, missingDisks: [] });
+            return res.json({ success: true, missingDisks: [], parityCount: 0, mountedParityCount: 0, hasParity: false, isRecoverable: false });
         }
 
         const missingDisks = [];
         let parityCount = 0;
+        let mountedParityCount = 0;
         const lines = existingConfig.split('\n');
+
         for (const line of lines) {
-            // Count parity drives
-            if (line.match(/^([2-6]-)?parity\s+/)) {
+            // Check parity drives — count configured AND verify mounted
+            const parityMatch = line.match(/^([2-6]-)?parity\s+(.+)$/);
+            if (parityMatch) {
                 parityCount++;
+                // The parity path is the file path e.g. /mnt/parity_xxx/snapraid.parity
+                // Extract the mount point directory
+                const parityFile = parityMatch[2].trim();
+                const parityMount = parityFile.substring(0, parityFile.lastIndexOf('/'));
+                try {
+                    await execAsync(`mountpoint -q ${parityMount}`);
+                    mountedParityCount++;
+                } catch (e) { /* parity drive not mounted */ }
             }
 
             // Check for missing data disks
@@ -804,9 +828,10 @@ app.get('/api/snapraid/health', async (req, res) => {
                 }
             }
         }
-        
-        const isRecoverable = missingDisks.length <= parityCount;
-        res.json({ success: true, missingDisks, parityCount, isRecoverable });
+
+        const hasParity = mountedParityCount > 0;
+        const isRecoverable = hasParity && (missingDisks.length <= mountedParityCount);
+        res.json({ success: true, missingDisks, parityCount, mountedParityCount, hasParity, isRecoverable });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }

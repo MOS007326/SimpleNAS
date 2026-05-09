@@ -1,7 +1,7 @@
 {
   "name": "simplenas-backend",
-  "version": "3.4.7",
-  "description": "SimpleNAS v3.4.7 backend server",
+  "version": "3.4.8",
+  "description": "SimpleNAS v3.4.8 backend server",
   "main": "server.js",
   "type": "module",
   "scripts": {
