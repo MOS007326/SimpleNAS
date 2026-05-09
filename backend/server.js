@@ -65,9 +65,8 @@ async function rebuildMergerFsMount() {
         }
 
         const branches = dataMounts.join(':');
-        // Granny-Proof Flags: disable caching to ensure live visibility of SnapRAID recoveries.
-        // entry_timeout=0 and attr_timeout=0 ensure MergerFS always checks the disks directly.
-        const entry = `${branches} /mnt/pool fuse.mergerfs defaults,allow_other,use_ino,cache.files=off,entry_timeout=0,attr_timeout=0,dropcacheonclose=true,moveonenospc=true,category.create=mfs,minfreespace=10M,fsname=SimpleNAS_Pool,nofail 0 0`;
+        // Expert Flags: use_ino, moveonenospc, fsname
+        const entry = `${branches} /mnt/pool fuse.mergerfs defaults,allow_other,use_ino,cache.files=partial,dropcacheonclose=true,moveonenospc=true,category.create=mfs,minfreespace=10M,fsname=SimpleNAS_Pool,nofail 0 0`;
 
         // Write via temp file to avoid shell escaping issues
         await fs.writeFile('/tmp/pool_fstab_entry', entry + '\n');
@@ -851,11 +850,27 @@ app.post('/api/snapraid/fix', async (req, res) => {
         });
         await fs.writeFile('/etc/snapraid.conf', newLines.join('\n'), 'utf8');
 
-        // Start the fix process in the background with force flags, permission sweep, and remount
-        const fixCmd = `snapraid fix -d ${missingDiskName} --force-uuid --force-device && chown -R root:root /mnt/pool && chmod -R 777 /mnt/pool && umount -l /mnt/pool && mount /mnt/pool`;
-        await execAsync(`nohup bash -c "${fixCmd}" > /var/log/snapraid_sync.log 2>&1 &`);
+        // Start the fix process via a wrapper script that also flushes the MergerFS cache after
+        const driveFixScript = `#!/bin/bash
+echo "--- Drive Recovery Started for ${missingDiskName} ---" > /var/log/snapraid_sync.log
+snapraid fix -d ${missingDiskName} --force-uuid --force-device >> /var/log/snapraid_sync.log 2>&1
+SNAPRAID_EXIT=$?
 
-        res.json({ success: true, message: `Recovery started! Rebuilding data onto ${newDiskDevice}.` });
+echo "" >> /var/log/snapraid_sync.log
+echo "--- Flushing MergerFS directory cache ---" >> /var/log/snapraid_sync.log
+mount -o remount /mnt/pool >> /var/log/snapraid_sync.log 2>&1
+
+if [ $SNAPRAID_EXIT -eq 0 ]; then
+  echo "--- Recovery complete. Rebuilt data is now visible on the network. ---" >> /var/log/snapraid_sync.log
+else
+  echo "--- Recovery finished with warnings (exit code $SNAPRAID_EXIT). Check log above. ---" >> /var/log/snapraid_sync.log
+fi
+`;
+        await fs.writeFile('/tmp/simplenas_fix.sh', driveFixScript);
+        await execAsync('chmod +x /tmp/simplenas_fix.sh');
+        await execAsync('nohup bash /tmp/simplenas_fix.sh &');
+
+        res.json({ success: true, message: `Recovery started! Rebuilding data onto ${newDiskDevice}. Files will appear automatically when complete.` });
     } catch (error) {
         console.error('Error starting fix:', error);
         res.status(500).json({ success: false, error: error.message });
@@ -863,12 +878,31 @@ app.post('/api/snapraid/fix', async (req, res) => {
 });
 
 // M3: Undelete Capability
+// FIX: SnapRAID writes files directly to the underlying disks, bypassing MergerFS.
+// MergerFS then has a stale directory cache and Windows Explorer sees nothing.
+// Solution: After snapraid fix completes, flush the MergerFS cache with 'mount -o remount'.
+// This is safe — remount does NOT disconnect active Samba clients.
 app.post('/api/snapraid/undelete', async (req, res) => {
     try {
-        // We chain permissions and remount to ensure everything is visible and accessible
-        const cmd = `snapraid fix -m && chown -R root:root /mnt/pool && chmod -R 777 /mnt/pool && umount -l /mnt/pool && mount /mnt/pool`;
-        await execAsync(`nohup bash -c "${cmd}" > /var/log/snapraid_sync.log 2>&1 &`);
-        res.json({ success: true, message: 'Recovery of deleted files started in the background!' });
+        const wrapperScript = `#!/bin/bash
+echo "--- SnapRAID Undelete Started ---" > /var/log/snapraid_sync.log
+snapraid fix -m >> /var/log/snapraid_sync.log 2>&1
+SNAPRAID_EXIT=$?
+
+echo "" >> /var/log/snapraid_sync.log
+echo "--- Flushing MergerFS directory cache ---" >> /var/log/snapraid_sync.log
+mount -o remount /mnt/pool >> /var/log/snapraid_sync.log 2>&1
+
+if [ $SNAPRAID_EXIT -eq 0 ]; then
+  echo "--- Undelete complete. Files should now be visible in Windows Explorer. ---" >> /var/log/snapraid_sync.log
+else
+  echo "--- SnapRAID finished with warnings (exit code $SNAPRAID_EXIT). Check log above. ---" >> /var/log/snapraid_sync.log
+fi
+`;
+        await fs.writeFile('/tmp/simplenas_undelete.sh', wrapperScript);
+        await execAsync('chmod +x /tmp/simplenas_undelete.sh');
+        await execAsync('nohup bash /tmp/simplenas_undelete.sh &');
+        res.json({ success: true, message: 'Recovery of deleted files started. Files will reappear automatically when done.' });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }
