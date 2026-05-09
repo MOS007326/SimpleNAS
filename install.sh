@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# SimpleNAS v3.4.9 Automated Installer
+# SimpleNAS v4.0.0 Automated Installer
 # Supported OS: Debian 13 (Trixie), Ubuntu 24.04+
 
 set -e
@@ -9,7 +9,7 @@ set -e
 INSTALL_DIR="/opt/simplenas"
 REPO_URL="https://github.com/MOS007326/SimpleNAS.git" # User should update this after pushing
 
-echo "🚀 Starting SimpleNAS v3.1 Installation..."
+echo "🚀 Starting SimpleNAS v4.0.0 Installation..."
 
 # 1. Check for root
 if [ "$EUID" -ne 0 ]; then 
@@ -18,9 +18,9 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 # 2. Install System Dependencies
-echo "📦 Installing system packages (mergerfs, snapraid, samba, smartmontools)..."
+echo "📦 Installing system packages (mergerfs, snapraid, samba, wsdd, smartmontools)..."
 apt-get update
-apt-get install -y mergerfs snapraid samba samba-common-bin smartmontools parted nodejs npm git curl
+apt-get install -y mergerfs snapraid samba samba-common-bin wsdd smartmontools parted nodejs npm git curl
 
 # 3. Create Installation Directory
 echo "📁 Setting up installation directory at $INSTALL_DIR..."
@@ -66,7 +66,7 @@ systemctl restart simplenas
 IP_ADDR=$(hostname -I | awk '{print $1}')
 echo ""
 echo "#########################################################"
-echo "🎉 SimpleNAS v3.4.9 Installation Complete!"
+echo "🎉 SimpleNAS v4.0.0 Installation Complete!"
 echo "#########################################################"
 echo ""
 echo "You can access your NAS dashboard at:"

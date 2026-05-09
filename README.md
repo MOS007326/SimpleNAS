@@ -1,4 +1,4 @@
-# 🏠 SimpleNAS v3.4.9
+# 🏠 SimpleNAS v4.0.0
 
 SimpleNAS is a "Granny-friendly" storage appliance built on top of Debian. It provides a modern, responsive web interface to manage **MergerFS** (pooling) and **SnapRAID** (parity protection) with zero command-line interaction required after setup.
 
@@ -16,12 +16,14 @@ curl -sSL https://raw.githubusercontent.com/YOUR_USER/SimpleNAS/main/install.sh 
 
 ## ✨ Features
 
-- **Ghost Drive Protection**: Uses persistent hardware Serial IDs for all mounts.
-- **Dual-Parity Support**: Survive up to 2 simultaneous drive failures.
-- **Safety Valve**: Automated syncs abort if drives are missing or massive data loss is detected.
+- **Zero-Config Pooling**: MergerFS pool is automatically managed and shared via Samba.
+- **Windows Network Discovery**: Integrated `wsdd` so your NAS appears natively in Windows Explorer.
+- **Ghost Drive Protection**: Uses persistent hardware Serial IDs for all mounts to prevent drive-letter shifting.
+- **Disaster Recovery Wizard**: Interactive, step-by-step UI to recover data onto replacement drives.
+- **Swap Parity Workflow**: Safely upgrade and replace parity drives without touching the command line.
 - **Magic Undelete**: Recover accidentally deleted files directly from parity via the UI.
 - **S.M.A.R.T. Monitoring**: Real-time temperature and health tracking.
-- **Zero-Config Pooling**: MergerFS pool is automatically managed and shared via Samba.
+- **Safety Valve**: Automated syncs abort if drives are missing or massive data loss is detected.
 
 ---
 
