@@ -4,26 +4,32 @@ SimpleNAS is a "Granny-friendly" storage appliance built on top of Debian. It pr
 
 ## 🚀 Quick Install
 
-To install SimpleNAS on a fresh **Debian 13** or **Ubuntu 24.04** system, run:
+To install SimpleNAS on a fresh **Debian 13** or **Ubuntu 24.04+** system, run:
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/MOS007326/SimpleNAS/main/install.sh | sudo bash
 ```
 
-*(Note: Replace `YOUR_USER` with your GitHub username after pushing.)*
-
 ---
 
 ## ✨ Features
 
-- **Zero-Config Pooling**: MergerFS pool is automatically managed and shared via Samba.
-- **Windows Network Discovery**: Integrated `wsdd` so your NAS appears natively in Windows Explorer.
-- **Ghost Drive Protection**: Uses persistent hardware Serial IDs for all mounts to prevent drive-letter shifting.
-- **Disaster Recovery Wizard**: Interactive, step-by-step UI to recover data onto replacement drives.
-- **Swap Parity Workflow**: Safely upgrade and replace parity drives without touching the command line.
+- **Zero-Config Pooling**: MergerFS pool is automatically managed (`mnt-pool.mount`) and shared via Samba.
+- **Bare-Metal Existing Drive Adoption**: Transplant existing SimpleNAS or SnapRAID data and parity drives onto a fresh server without formatting — preserving array slots even if SATA cables are shuffled or a drive failed simultaneously.
+- **Windows Network Discovery**: Integrated `wsdd-server` / `wsdd` so your NAS appears natively in Windows Explorer.
+- **Hardened Ghost Drive Protection**: Persistent hardware Serial IDs plus `chmod 000` + `chattr +i` locks on unmounted mountpoints prevent even `root`/Samba from writing onto the OS disk when a drive is missing.
+- **Disaster Recovery Wizard & Graceful Failure Guard**: Interactive step-by-step UI to rebuild replacement drives, while blocking impossible/uninitialized rebuilds before wiping disks and offering clean drive retirement/re-baselining.
+- **Swap Parity & Dual-Parity Support**: Safely upgrade parity drives or run dual parity with stable slot assignments.
 - **Magic Undelete**: Recover accidentally deleted files directly from parity via the UI.
 - **S.M.A.R.T. Monitoring**: Real-time temperature and health tracking.
-- **Safety Valve**: Automated syncs abort if drives are missing or massive data loss is detected.
+- **Safety Valve & Mid-Job Resilience**: Automated syncs abort if drives are missing or deletions exceed threshold, and in-flight SnapRAID jobs survive service restarts (`KillMode=process`).
+
+---
+
+## 🔒 Network & Security Notes
+
+- **Trusted LAN Appliance**: The SimpleNAS web dashboard runs unauthenticated on port `80` and is designed for trusted local home networks. Do **not** expose port `80` directly to the public internet.
+- **Windows 11 Shares**: Windows 11 (24H2+) blocks unauthenticated Guest SMB shares by default — use **Password Protected (Private)** mode on the **Shares** tab with user `simplenas` for reliable drive mapping (`Map network drive`).
 
 ---
 

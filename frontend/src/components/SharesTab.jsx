@@ -98,6 +98,10 @@ export default function SharesTab({
           </div>
         </div>
 
+        <div className="max-w-md mx-auto mb-6 p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-200 text-left">
+          <strong>Windows 11 Tip:</strong> Modern Windows (24H2+) blocks unauthenticated Guest SMB shares by default. Use <strong>Set Password &amp; Enable (Recommended)</strong> with username <code className="bg-slate-800 px-1.5 py-0.5 rounded">simplenas</code> for hassle-free drive mapping.
+        </div>
+
         <div className="flex flex-wrap gap-4 justify-center">
           <button
             onClick={handlePublic}
@@ -111,7 +115,7 @@ export default function SharesTab({
             disabled={saving}
             className="px-6 py-3 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 text-white rounded-lg font-medium shadow-lg shadow-indigo-500/20 transition-all active:scale-95 flex items-center gap-2"
           >
-            🔒 Set Password &amp; Enable
+            🔒 Set Password &amp; Enable (Recommended)
           </button>
         </div>
 

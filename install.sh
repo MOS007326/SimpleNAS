@@ -7,7 +7,7 @@ set -e
 
 # --- Configuration ---
 INSTALL_DIR="/opt/simplenas"
-REPO_URL="https://github.com/MOS007326/SimpleNAS.git" # User should update this after pushing
+REPO_URL="https://github.com/MOS007326/SimpleNAS.git"
 
 echo "🚀 Starting SimpleNAS v4.0.0 Installation..."
 
@@ -54,6 +54,7 @@ echo "🛠️ Configuring systemd service..."
 cp $INSTALL_DIR/simplenas.service /etc/systemd/system/simplenas.service
 systemctl daemon-reload
 systemctl enable simplenas
+systemctl enable --now wsdd-server 2>/dev/null || systemctl enable --now wsdd 2>/dev/null || true
 
 # 8. Create Mount Points
 echo "📂 Creating default mount points..."
