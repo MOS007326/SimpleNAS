@@ -7,7 +7,7 @@ SimpleNAS is a "Granny-friendly" storage appliance built on top of Debian. It pr
 To install SimpleNAS on a fresh **Debian 13** or **Ubuntu 24.04** system, run:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/YOUR_USER/SimpleNAS/main/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/MOS007326/SimpleNAS/main/install.sh | sudo bash
 ```
 
 *(Note: Replace `YOUR_USER` with your GitHub username after pushing.)*
@@ -39,7 +39,7 @@ curl -sSL https://raw.githubusercontent.com/YOUR_USER/SimpleNAS/main/install.sh 
 
 If you prefer to install manually:
 
-1. **Clone the repo**: `git clone https://github.com/YOUR_USER/SimpleNAS.git`
+1. **Clone the repo**: `git clone https://github.com/MOS007326/SimpleNAS.git`
 2. **Install Backend**:
    ```bash
    cd backend

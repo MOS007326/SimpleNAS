@@ -20,7 +20,8 @@ fi
 # 2. Install System Dependencies
 echo "📦 Installing system packages (mergerfs, snapraid, samba, wsdd, smartmontools)..."
 apt-get update
-apt-get install -y mergerfs snapraid samba samba-common-bin wsdd smartmontools parted nodejs npm git curl
+apt-get install -y --no-install-recommends mergerfs snapraid samba samba-common-bin wsdd wsdd-server smartmontools parted attr nodejs npm git curl || \
+apt-get install -y --no-install-recommends mergerfs snapraid samba samba-common-bin wsdd smartmontools parted attr nodejs npm git curl
 
 # 3. Create Installation Directory
 echo "📁 Setting up installation directory at $INSTALL_DIR..."
@@ -40,7 +41,7 @@ fi
 # 5. Install Backend Dependencies
 echo "⚙️ Setting up backend..."
 cd $INSTALL_DIR/backend
-npm install --production
+npm install --omit=dev
 
 # 6. Install Frontend Dependencies & Build
 echo "🏗️ Building frontend (this may take a minute)..."
