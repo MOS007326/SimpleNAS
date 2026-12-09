@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# SimpleNAS v4.0.0 Automated Installer
+# SimpleNAS v4.1.0 Automated Installer
 # Supported OS: Debian 13 (Trixie), Ubuntu 24.04+
 
 set -e
@@ -9,7 +9,7 @@ set -e
 INSTALL_DIR="/opt/simplenas"
 REPO_URL="https://github.com/MOS007326/SimpleNAS.git"
 
-echo "🚀 Starting SimpleNAS v4.0.0 Installation..."
+echo "🚀 Starting SimpleNAS v4.1.0 Installation..."
 
 # 1. Check for root
 if [ "$EUID" -ne 0 ]; then 
@@ -68,7 +68,7 @@ systemctl restart simplenas
 IP_ADDR=$(hostname -I | awk '{print $1}')
 echo ""
 echo "#########################################################"
-echo "🎉 SimpleNAS v4.0.0 Installation Complete!"
+echo "🎉 SimpleNAS v4.1.0 Installation Complete!"
 echo "#########################################################"
 echo ""
 echo "You can access your NAS dashboard at:"
