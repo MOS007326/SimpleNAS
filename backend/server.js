@@ -20,8 +20,10 @@ import {
     reconcileMergerFsBranches
 } from './services/mergerfs.js';
 import {
+    ensureSnapraidConfigCompatible,
     generateSnapraidConfig,
     getCronStatus,
+    getSnapraidCapabilities,
     getSnapraidHealth,
     getSnapraidProbe,
     getSnapraidStatus,
@@ -36,7 +38,7 @@ import {
     startSync
 } from './services/snapraid.js';
 import { applySambaConfig, getShareStatus } from './services/samba.js';
-import { loadSettings, saveSettings } from './utils/settings.js';
+import { saveSettings } from './utils/settings.js';
 import { getActiveStorageOperation } from './utils/exec.js';
 import { getConfiguredFstabDataMounts } from './utils/fstab.js';
 
@@ -342,8 +344,8 @@ app.post('/api/snapraid/touch', async (req, res) => {
 
 app.get('/api/snapraid/settings', async (req, res) => {
     try {
-        const settings = await loadSettings();
-        res.json({ success: true, settings: settings.snapraid });
+        const caps = await getSnapraidCapabilities();
+        res.json({ success: true, ...caps });
     } catch (error) {
         sendError(res, error);
     }
@@ -361,7 +363,8 @@ app.post('/api/snapraid/settings', async (req, res) => {
             }
         });
         await generateSnapraidConfig();
-        res.json({ success: true, settings: updated.snapraid, message: 'SnapRAID protection settings updated.' });
+        const caps = await getSnapraidCapabilities();
+        res.json({ ...caps, success: true, settings: updated.snapraid, message: 'SnapRAID protection settings updated.' });
     } catch (error) {
         sendError(res, error);
     }
@@ -447,6 +450,11 @@ async function ensurePoolMountedOnBoot() {
         }
     } catch (err) {
         console.warn('Startup MergerFS reconciliation warning:', err.message);
+    }
+    try {
+        await ensureSnapraidConfigCompatible();
+    } catch (err) {
+        console.warn('Startup SnapRAID config reconciliation warning:', err.message);
     }
 }
 

@@ -20,6 +20,7 @@ import {
     buildSnapraidConfig,
     parseSnapraidDiffOutput,
     parseSnapraidJobOutput,
+    parseSnapraidVersionString,
     removeDisksFromSnapraidConfig,
     rewriteSnapraidDiskMount,
     sortDiskKeysNumerically
@@ -112,19 +113,41 @@ test('buildMergerFsOptions drops deprecated flags and handles passthrough vs mov
     assert.ok(!passthrough.includes('moveonenospc=true'));
 });
 
-test('SnapRAID config sorts numerically, clears removed parity, and rewrites both disk and content on fix', () => {
+test('SnapRAID config sorts numerically, clears removed parity, gates temp_limit by version, and rewrites both disk and content on fix', () => {
     assert.deepEqual(sortDiskKeysNumerically(['d10', 'd2', 'd1']), ['d1', 'd2', 'd10']);
+
+    assert.equal(parseSnapraidVersionString('snapraid vnone by Andrea Mazzoleni'), null);
+    assert.deepEqual(parseSnapraidVersionString('12.4-1'), { raw: '12.4', major: 12, minor: 4, patch: 0 });
+    assert.deepEqual(parseSnapraidVersionString('snapraid v13.1 by Andrea Mazzoleni'), {
+        raw: '13.1',
+        major: 13,
+        minor: 1,
+        patch: 0
+    });
+
+    const confV12 = buildSnapraidConfig({
+        existingConfig: 'parity /mnt/parity_old/snapraid.parity\ndisk d1 /mnt/disk_a\n',
+        activeDataMounts: ['/mnt/disk_a', '/mnt/disk_b'],
+        activeParityMounts: [],
+        settings: { autosaveGb: 250, tempLimitC: 50, tempSleepMin: 5 },
+        supportsTempLimit: false
+    });
+    assert.ok(!confV12.includes('parity /mnt/parity_old'));
+    assert.ok(confV12.includes('disk d1 /mnt/disk_a'));
+    assert.ok(confV12.includes('disk d2 /mnt/disk_b'));
+    assert.ok(!confV12.includes('temp_limit'));
+    assert.ok(!confV12.includes('temp_sleep'));
+    assert.ok(confV12.includes('autosave 250'));
 
     const conf = buildSnapraidConfig({
         existingConfig: 'parity /mnt/parity_old/snapraid.parity\ndisk d1 /mnt/disk_a\n',
         activeDataMounts: ['/mnt/disk_a', '/mnt/disk_b'],
         activeParityMounts: [],
-        settings: { autosaveGb: 250, tempLimitC: 50, tempSleepMin: 5 }
+        settings: { autosaveGb: 250, tempLimitC: 50, tempSleepMin: 5 },
+        supportsTempLimit: true
     });
-    assert.ok(!conf.includes('parity /mnt/parity_old'));
-    assert.ok(conf.includes('disk d1 /mnt/disk_a'));
-    assert.ok(conf.includes('disk d2 /mnt/disk_b'));
     assert.ok(conf.includes('temp_limit 50'));
+    assert.ok(conf.includes('temp_sleep 5'));
     assert.ok(conf.includes('autosave 250'));
 
     const rewritten = rewriteSnapraidDiskMount(conf, 'd2', '/mnt/disk_new_sde');

@@ -100,6 +100,54 @@ export function sortDiskKeysNumerically(keys) {
 }
 
 /**
+ * Parse a SnapRAID version string from `snapraid --version` or `dpkg-query`.
+ */
+export function parseSnapraidVersionString(text = '') {
+    const match = String(text).trim().match(/^(?:snapraid\s+v?)?(\d+)\.(\d+)(?:\.(\d+))?/i);
+    if (!match) return null;
+    return {
+        raw: `${match[1]}.${match[2]}${match[3] !== undefined ? `.${match[3]}` : ''}`,
+        major: Number(match[1]),
+        minor: Number(match[2]),
+        patch: Number(match[3] || 0)
+    };
+}
+
+/**
+ * Detect installed SnapRAID version (`snapraid --version`, falling back to dpkg-query when `vnone`).
+ */
+export async function getSnapraidVersion() {
+    try {
+        const { stdout } = await runCommand('snapraid', ['--version'], { timeout: 3000 });
+        const parsed = parseSnapraidVersionString(stdout);
+        if (parsed) return parsed;
+    } catch { /* ignore */ }
+
+    try {
+        const { stdout } = await runCommand('dpkg-query', ['-W', '-f=${Version}', 'snapraid'], { timeout: 3000 });
+        const parsed = parseSnapraidVersionString(stdout);
+        if (parsed) return parsed;
+    } catch { /* ignore */ }
+
+    return null;
+}
+
+/**
+ * Return installed SnapRAID capabilities and active protection settings.
+ */
+export async function getSnapraidCapabilities() {
+    const [version, settings] = await Promise.all([getSnapraidVersion(), loadSettings()]);
+    const isV13Plus = Boolean(version && version.major >= 13);
+    return {
+        version: version ? version.raw : '12.x',
+        supportsTempLimit: isV13Plus,
+        supportsSpinDownOnError: isV13Plus,
+        supportsProbe: isV13Plus,
+        settings: settings.snapraid
+    };
+}
+
+/**
  * Pure generator for /etc/snapraid.conf so it can be unit-tested cleanly.
  * Preserves both data disk slots (`d1..dN`) and parity slot levels (`parity`, `2-parity`..`6-parity`).
  */
@@ -110,7 +158,8 @@ export function buildSnapraidConfig({
     slotHints = {},
     paritySlotHints = {},
     missingPlaceholders = [],
-    settings = { autosaveGb: 250, tempLimitC: 50, tempSleepMin: 5 }
+    settings = { autosaveGb: 250, tempLimitC: 50, tempSleepMin: 5 },
+    supportsTempLimit = false
 } = {}) {
     const existingDisks = {};
     const existingParitySlots = {};
@@ -218,7 +267,7 @@ export function buildSnapraidConfig({
     if (settings.autosaveGb > 0) {
         config += `autosave ${settings.autosaveGb}\n`;
     }
-    if (settings.tempLimitC > 0) {
+    if (supportsTempLimit && settings.tempLimitC > 0) {
         config += `temp_limit ${settings.tempLimitC}\n`;
         config += `temp_sleep ${settings.tempSleepMin || 5}\n`;
     }
@@ -294,7 +343,7 @@ export async function generateSnapraidConfig({
     activeDataMounts.sort();
     activeParityMounts.sort();
 
-    const settings = await loadSettings();
+    const caps = await getSnapraidCapabilities();
     const nextConfig = buildSnapraidConfig({
         existingConfig,
         activeDataMounts,
@@ -302,11 +351,30 @@ export async function generateSnapraidConfig({
         slotHints,
         paritySlotHints,
         missingPlaceholders,
-        settings: settings.snapraid
+        settings: caps.settings,
+        supportsTempLimit: caps.supportsTempLimit
     });
 
     await fs.writeFile(SNAPRAID_CONF_PATH, nextConfig, 'utf8');
     console.log('Successfully generated /etc/snapraid.conf');
+}
+
+/**
+ * Regenerate /etc/snapraid.conf if it contains directives (e.g. temp_limit) unsupported by the installed SnapRAID version.
+ */
+export async function ensureSnapraidConfigCompatible() {
+    let existingConfig = '';
+    try {
+        existingConfig = await fs.readFile(SNAPRAID_CONF_PATH, 'utf8');
+    } catch {
+        return false;
+    }
+    const caps = await getSnapraidCapabilities();
+    if (!caps.supportsTempLimit && /^temp_(?:limit|sleep)\b/m.test(existingConfig)) {
+        await generateSnapraidConfig();
+        return true;
+    }
+    return false;
 }
 
 export function parseSnapraidDiffOutput(stdout) {
@@ -469,6 +537,7 @@ export async function runSnapraidDiff({ force = false } = {}) {
 
     jobState.diffCache.inFlight = true;
     try {
+        await ensureSnapraidConfigCompatible().catch(() => {});
         const { stdout } = await runCommand('snapraid', ['diff'], { timeout: 60000 });
         jobState.diffCache = {
             checkedAt: Date.now(),
@@ -513,6 +582,8 @@ export async function startSnapraidJob({ type, args, remountAfter = false }) {
         err.statusCode = 409;
         throw err;
     }
+
+    await ensureSnapraidConfigCompatible().catch(() => {});
 
     jobState.running = true;
     jobState.type = type;
@@ -723,8 +794,9 @@ export async function startScrub({ plan = 8, olderThan = 10, spinDownOnError = t
         err.statusCode = 400;
         throw err;
     }
+    const caps = await getSnapraidCapabilities();
     const args = ['scrub', '-p', String(plan), '-o', String(olderThan)];
-    if (spinDownOnError) args.push('--spin-down-on-error');
+    if (spinDownOnError && caps.supportsSpinDownOnError) args.push('--spin-down-on-error');
     await startSnapraidJob({ type: 'scrub', args });
 }
 
@@ -746,6 +818,8 @@ export async function runTouch() {
 export async function getSnapraidProbe() {
     const conf = await parseSnapraidConf();
     if (!conf.exists || conf.dataDisks.length === 0) return { disks: [] };
+    const caps = await getSnapraidCapabilities();
+    if (!caps.supportsProbe) return { disks: [], supported: false };
     try {
         const { stdout } = await runCommand('snapraid', ['probe'], { timeout: 10000 });
         const disks = [];
@@ -992,8 +1066,9 @@ export async function setCronSchedule({ enable, time }) {
         throw err;
     }
 
-    const settings = await loadSettings();
+    const [settings, caps] = await Promise.all([loadSettings(), getSnapraidCapabilities()]);
     const threshold = settings.snapraid.deleteThreshold || 50;
+    const spinFlag = caps.supportsSpinDownOnError ? '--spin-down-on-error ' : '';
 
     const cronScript = `#!/bin/bash
 LOG="${SNAPRAID_LOG_PATH}"
@@ -1014,13 +1089,13 @@ if [ "\${DELETED:-0}" -gt "$THRESHOLD" ]; then
     exit 1
 fi
 
-# 3. Sync with spin-down on error
-snapraid --spin-down-on-error sync >> "$LOG" 2>&1
+# 3. Sync
+snapraid ${spinFlag}sync >> "$LOG" 2>&1
 
 # 4. Weekly scrub (8% of data older than 30 days on Sundays)
 DAY=$(date +%u)
 if [ "$DAY" -eq 7 ]; then
-    snapraid --spin-down-on-error scrub -p 8 -o 30 >> "$LOG" 2>&1
+    snapraid ${spinFlag}scrub -p 8 -o 30 >> "$LOG" 2>&1
 fi
 `;
     await fs.writeFile(CRON_SCRIPT_PATH, cronScript, { mode: 0o755 });

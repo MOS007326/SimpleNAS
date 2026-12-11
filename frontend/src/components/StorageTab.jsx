@@ -24,6 +24,7 @@ export default function StorageTab({
   cronTime,
   setCronTime,
   mergerfsCaps,
+  snapraidCaps,
   snapraidSettings,
   adoptScan,
   onCloseAdoptModal,
@@ -509,18 +510,29 @@ export default function StorageTab({
         </div>
 
         <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6 space-y-4">
-          <h3 className="text-base font-bold">SnapRAID Thermal &amp; Crash Guard</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold">SnapRAID Thermal &amp; Crash Guard</h3>
+            <span className="text-xs text-slate-400">v{snapraidCaps?.version || '12.x'}</span>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Temp Limit (°C, 0 = off)</label>
+              <label className="block text-xs text-slate-400 mb-1">
+                Temp Limit (°C, 0 = off)
+              </label>
               <input
                 type="number"
                 min={0}
                 max={80}
+                disabled={snapraidCaps ? !snapraidCaps.supportsTempLimit : false}
                 value={tempLimitDraft}
                 onChange={(e) => setTempLimitDraft(Number(e.target.value))}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-slate-200"
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
               />
+              {snapraidCaps && !snapraidCaps.supportsTempLimit && (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Requires SnapRAID 13+ (v{snapraidCaps.version} installed).
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs text-slate-400 mb-1">Autosave (GB, 0 = off)</label>

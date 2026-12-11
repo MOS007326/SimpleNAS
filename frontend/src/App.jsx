@@ -27,6 +27,7 @@ function App() {
   const [cronEnabled, setCronEnabled] = useState(false);
   const [cronTime, setCronTime] = useState('02:00');
   const [mergerfsCaps, setMergerfsCaps] = useState(null);
+  const [snapraidCaps, setSnapraidCaps] = useState(null);
   const [snapraidSettings, setSnapraidSettings] = useState(null);
 
   const [missingDisks, setMissingDisks] = useState([]);
@@ -129,7 +130,10 @@ function App() {
         if (cronData.time) setCronTime(cronData.time);
       }
       if (mfsData.success) setMergerfsCaps(mfsData);
-      if (snapSetData.success) setSnapraidSettings(snapSetData.settings);
+      if (snapSetData.success) {
+        setSnapraidSettings(snapSetData.settings);
+        setSnapraidCaps(snapSetData);
+      }
     } catch (err) {
       console.error('Failed to fetch disks', err);
       notify('Failed to scan storage hardware.', 'error');
@@ -693,6 +697,7 @@ function App() {
             cronTime={cronTime}
             setCronTime={setCronTime}
             mergerfsCaps={mergerfsCaps}
+            snapraidCaps={snapraidCaps}
             snapraidSettings={snapraidSettings}
             adoptScan={adoptScan}
             onCloseAdoptModal={() => setAdoptScan(null)}
